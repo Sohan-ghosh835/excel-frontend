@@ -1,9 +1,10 @@
-// Configurable API base URL: defaults to localhost when running locally, or Render URL in production
+// Configurable API base URL: defaults to live Render URL unless running local server on port 5000
 const API = window.API_BASE_URL || (
-  ["localhost", "127.0.0.1", ""].includes(window.location.hostname)
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") && window.location.port === "5000"
     ? "http://localhost:5000/api"
     : "https://excel-backend-zyaa.onrender.com/api"
 );
+
 
 
 
@@ -677,12 +678,19 @@ document.getElementById("exportBtn").onclick = async () => {
 
     });
     if (!res.ok) {
-      const data = await res.json();
+      let errMsg = "Export failed";
+      try {
+        const data = await res.json();
+        errMsg = data.error || errMsg;
+      } catch (_) {
+        errMsg = `Server error ${res.status} (${res.statusText || "Bad Request"})`;
+      }
       statusEl.className = "export-status visible error";
-      statusEl.textContent = `Error: ${data.error}`;
+      statusEl.textContent = `Error: ${errMsg}`;
       setStatus("Error", "error");
       return;
     }
+
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
