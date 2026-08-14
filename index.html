@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ExamDistro — Centre-wise Distribution Generator</title>
+  <meta name="description" content="Generate centre-based exam paper distribution statements from College-wise Student Count and Exam Centre files.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <rect x="14" y="14" width="7" height="7" rx="1"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-name">ExamDistro</h1>
+          <p class="brand-sub">Distribution Generator</p>
+        </div>
+      </div>
+
+      <nav class="step-nav" id="stepNav">
+        <button class="nav-step active" data-step="1" id="navBtn1">
+          <span class="step-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </span>
+          <span class="step-label">
+            <span class="step-num">Step 1</span>
+            <span class="step-title">Upload Files</span>
+          </span>
+          <span class="step-badge" id="badge1"></span>
+        </button>
+
+        <button class="nav-step" data-step="2" id="navBtn2">
+          <span class="step-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+            </svg>
+          </span>
+          <span class="step-label">
+            <span class="step-num">Step 2</span>
+            <span class="step-title">Match Colleges</span>
+          </span>
+          <span class="step-badge" id="badge2"></span>
+        </button>
+
+        <button class="nav-step" data-step="3" id="navBtn3">
+          <span class="step-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/>
+            </svg>
+          </span>
+          <span class="step-label">
+            <span class="step-num">Step 3</span>
+            <span class="step-title">Rules & Config</span>
+          </span>
+          <span class="step-badge" id="badge3"></span>
+        </button>
+
+        <button class="nav-step" data-step="4" id="navBtn4">
+          <span class="step-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </span>
+          <span class="step-label">
+            <span class="step-num">Step 4</span>
+            <span class="step-title">Review & Edit</span>
+          </span>
+          <span class="step-badge" id="badge4"></span>
+        </button>
+
+        <button class="nav-step" data-step="5" id="navBtn5">
+          <span class="step-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+          </span>
+          <span class="step-label">
+            <span class="step-num">Step 5</span>
+            <span class="step-title">Export</span>
+          </span>
+          <span class="step-badge" id="badge5"></span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn-reset" id="resetBtn" title="Reset all data and start fresh">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="1 4 1 10 7 10"/>
+            <path d="M3.51 15a9 9 0 1 0 .49-3.51"/>
+          </svg>
+          Reset Session
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+      <!-- TOP BAR -->
+      <div class="topbar">
+        <div class="topbar-left">
+          <div id="breadcrumb" class="breadcrumb">Upload Files</div>
+        </div>
+        <div class="topbar-right">
+          <div class="status-pill" id="statusPill">
+            <span class="status-dot idle"></span>
+            <span id="statusText">Ready</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANELS -->
+
+      <!-- STEP 1: UPLOAD -->
+      <section class="panel active" id="panel-1">
+        <div class="panel-header">
+          <h2>Upload Source Files</h2>
+          <p class="panel-desc">Upload your College-wise Student Count file and the Exam Centre list. Both files are required to generate the distribution statement.</p>
+        </div>
+
+        <div class="upload-grid">
+          <!-- Student Count Card -->
+          <div class="upload-card" id="scCard">
+            <div class="upload-card-icon sc-icon">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+                <polyline points="10 9 9 9 8 9"/>
+              </svg>
+            </div>
+            <div class="upload-card-content">
+              <h3>College-wise Student Count</h3>
+              <p class="upload-hint">Excel (.xlsx) or PDF export listing every college's subjects and student totals.</p>
+              <div class="format-select-row">
+                <label for="scFormat">Format</label>
+                <select id="scFormat">
+                  <option value="xlsx">Excel (.xlsx)</option>
+                  <option value="pdf">PDF</option>
+                  <option value="docx">Word (.docx)</option>
+                </select>
+              </div>
+              <div class="file-drop-zone" id="scDropZone">
+                <input type="file" id="scFile" accept=".xlsx,.pdf,.docx" hidden>
+                <div class="drop-zone-inner" id="scDropInner">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <polyline points="16 16 12 12 8 16"/>
+                    <line x1="12" y1="12" x2="12" y2="21"/>
+                    <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
+                  </svg>
+                  <span>Drop file here or <strong>browse</strong></span>
+                  <span class="file-name" id="scFileName">No file selected</span>
+                </div>
+              </div>
+              <button class="btn btn-primary w-full" id="scUploadBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>
+                Upload & Parse
+              </button>
+              <div class="result-box" id="scResult"></div>
+            </div>
+          </div>
+
+          <!-- Exam Centre Card -->
+          <div class="upload-card" id="ecCard">
+            <div class="upload-card-icon ec-icon">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+              </svg>
+            </div>
+            <div class="upload-card-content">
+              <h3>Exam Centre List</h3>
+              <p class="upload-hint">Word (.docx) or PDF listing each exam centre and its feeder colleges.</p>
+              <div class="format-select-row">
+                <label for="ecFormat">Format</label>
+                <select id="ecFormat">
+                  <option value="docx">Word (.docx)</option>
+                  <option value="pdf">PDF</option>
+                  <option value="xlsx">Excel (.xlsx)</option>
+                </select>
+              </div>
+              <div class="file-drop-zone" id="ecDropZone">
+                <input type="file" id="ecFile" accept=".docx,.pdf,.xlsx" hidden>
+                <div class="drop-zone-inner" id="ecDropInner">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <polyline points="16 16 12 12 8 16"/>
+                    <line x1="12" y1="12" x2="12" y2="21"/>
+                    <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
+                  </svg>
+                  <span>Drop file here or <strong>browse</strong></span>
+                  <span class="file-name" id="ecFileName">No file selected</span>
+                </div>
+              </div>
+              <button class="btn btn-primary w-full" id="ecUploadBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>
+                Upload & Parse
+              </button>
+              <div class="result-box" id="ecResult"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-actions">
+          <button class="btn btn-next" id="toStep2">
+            Next: Match Colleges
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- STEP 2: MATCH -->
+      <section class="panel hidden" id="panel-2">
+        <div class="panel-header">
+          <h2>Resolve College Name Matches</h2>
+          <p class="panel-desc">Names in the Exam Centre file are often abbreviated (e.g. "GGDC, Lalgarh"). Auto-matched names are confirmed below. Anything uncertain needs a one-time manual link.</p>
+        </div>
+
+        <button class="btn btn-outline" id="loadMatchesBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.51"/></svg>
+          Reload Match Preview
+        </button>
+
+        <div class="match-summary" id="matchSummary"></div>
+
+        <div class="match-section" id="unmatchedSection">
+          <h3 class="match-section-title warn-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Needs Manual Link
+          </h3>
+          <div id="unmatchedList"></div>
+        </div>
+
+        <div class="match-section" id="matchedSection">
+          <h3 class="match-section-title ok-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            Auto-confirmed Matches
+          </h3>
+          <div id="matchedList"></div>
+        </div>
+
+        <div class="panel-actions">
+          <button class="btn btn-outline" id="backTo1">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+            Back
+          </button>
+          <button class="btn btn-next" id="toStep3">
+            Next: Rules & Config
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- STEP 3: RULES -->
+      <section class="panel hidden" id="panel-3">
+        <div class="panel-header">
+          <h2>Classification & Packet Rules</h2>
+          <p class="panel-desc">Subject codes ending in a suffix (e.g. <code>HMJ</code>, <code>PMJ</code>, <code>HDS</code>, <code>MJE</code>, <code>MIN</code>) generate a fixed number of paper rows per subject. Verify the labels match your institution's codes for this exam — these are editable defaults.</p>
+        </div>
+
+        <div class="rules-grid">
+          <div class="rules-col">
+            <h3 class="rules-sub-title">Paper Labels by Suffix</h3>
+            <div id="rulesEditor"></div>
+          </div>
+
+          <div class="rules-col">
+            <h3 class="rules-sub-title">Copy / Packet Calculation</h3>
+            <div class="card">
+              <div class="field">
+                <label>Calculation Mode</label>
+                <select id="packetMode">
+                  <option value="round_up">Round up to nearest denomination (e.g. 25) — Default</option>
+                  <option value="greedy">Fill largest-denomination-first (most efficient)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Denominations <span class="field-hint">(comma-separated, e.g. 100, 50, 25, 10)</span></label>
+                <input type="text" id="packetDenoms" value="25" placeholder="e.g. 100, 50, 25, 10">
+              </div>
+              <div class="packet-preview" id="packetPreview">
+                <span>Preview: 37 students → </span>
+                <strong id="previewResult">50 copies / 2 packets</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-actions">
+          <button class="btn btn-outline" id="backTo2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+            Back
+          </button>
+          <button class="btn btn-outline" id="saveRulesBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Save Rules
+          </button>
+          <button class="btn btn-next" id="buildBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+            Build Distribution Table
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- STEP 4: REVIEW/EDIT -->
+      <section class="panel hidden" id="panel-4">
+        <div class="panel-header">
+          <h2>Review &amp; Edit Distribution</h2>
+          <p class="panel-desc">Click any numeric cell to edit. The <em>25-count</em> column drives total copies. Save Edits to sync totals.</p>
+        </div>
+
+        <div class="warning-banner hidden" id="unresolvedWarning"></div>
+
+        <div class="table-controls">
+          <div class="centre-filter">
+            <label for="centreFilter">Jump to Centre</label>
+            <select id="centreFilter">
+              <option value="">— All Centres —</option>
+            </select>
+          </div>
+          <div class="controls-right">
+            <button class="btn btn-outline" id="saveEditsBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/></svg>
+              Save Edits
+            </button>
+          </div>
+        </div>
+
+        <div id="tableContainer" class="table-container"></div>
+
+        <div class="panel-actions">
+          <button class="btn btn-outline" id="backTo3">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+            Back
+          </button>
+          <button class="btn btn-next" id="toStep5">
+            Next: Export
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- STEP 5: EXPORT -->
+      <section class="panel hidden" id="panel-5">
+        <div class="panel-header">
+          <h2>Export Distribution Statement</h2>
+          <p class="panel-desc">Configure metadata for the exported Excel file header, then download.</p>
+        </div>
+
+        <div class="export-card">
+          <div class="field">
+            <label>University / Institution Name</label>
+            <input type="text" id="metaUniversity" value="VIDYASAGAR UNIVERSITY">
+          </div>
+          <div class="field">
+            <label>Exam Title (subtitle line)</label>
+            <input type="text" id="metaExamTitle" placeholder="e.g. 6th Semester Examination 2026 (NEP) - Theory">
+          </div>
+        </div>
+
+        <div class="export-actions">
+          <button class="btn btn-export" id="exportBtn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download Distribution Statement (.xlsx)
+          </button>
+        </div>
+        <div id="exportStatus" class="export-status"></div>
+
+        <div class="panel-actions">
+          <button class="btn btn-outline" id="backTo4">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+            Back
+          </button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
