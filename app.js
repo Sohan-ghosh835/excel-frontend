@@ -1,6 +1,6 @@
-// Configurable API base URL: defaults to live Render URL unless running local server on port 5000
+// Configurable API base URL: defaults to local backend when running on localhost/127.0.0.1
 const API = window.API_BASE_URL || (
-  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") && window.location.port === "5000"
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
     ? "http://localhost:5000/api"
     : "https://excel-backend-zyaa.onrender.com/api"
 );
@@ -29,22 +29,23 @@ function toast(msg, type = "info") {
 
 function setBadge(step, type) {
   const badge = document.getElementById(`badge${step}`);
-  badge.className = `step-badge ${type}`;
+  if (badge) badge.className = `step-badge ${type}`;
 }
 
 // ============================================================
-// NAVIGATION
+// NAVIGATION — now 6 steps
 // ============================================================
 const BREADCRUMBS = {
   1: "Upload Files",
   2: "Match Colleges",
   3: "Rules & Config",
-  4: "Review & Edit",
-  5: "Export"
+  4: "Selection",
+  5: "Review & Edit",
+  6: "Export"
 };
 
 function showStep(n) {
-  document.querySelectorAll(".panel").forEach(p => p.classList.add("hidden"));
+  document.querySelectorAll(".panel").forEach(p => { p.classList.add("hidden"); p.classList.remove("active"); });
   const panel = document.getElementById(`panel-${n}`);
   if (panel) { panel.classList.remove("hidden"); panel.classList.add("active"); }
   document.querySelectorAll(".nav-step").forEach(s => s.classList.toggle("active", s.dataset.step == n));
@@ -58,10 +59,19 @@ document.querySelectorAll(".nav-step").forEach(btn => {
 // ============================================================
 // FILE DROP ZONES
 // ============================================================
-function setupDropZone(dropZoneId, inputId, fileNameId) {
+function setupDropZone(dropZoneId, inputId, fileNameId, formatSelectId) {
   const zone = document.getElementById(dropZoneId);
   const input = document.getElementById(inputId);
   const label = document.getElementById(fileNameId);
+  const fmtSelect = document.getElementById(formatSelectId);
+
+  function autoDetectFormat(filename) {
+    if (!fmtSelect) return;
+    const lower = (filename || "").toLowerCase();
+    if (lower.endsWith(".pdf")) fmtSelect.value = "pdf";
+    else if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) fmtSelect.value = "xlsx";
+    else if (lower.endsWith(".docx") || lower.endsWith(".doc")) fmtSelect.value = "docx";
+  }
 
   zone.addEventListener("click", () => input.click());
   zone.addEventListener("dragover", e => { e.preventDefault(); zone.classList.add("drag-over"); });
@@ -71,20 +81,24 @@ function setupDropZone(dropZoneId, inputId, fileNameId) {
     zone.classList.remove("drag-over");
     if (e.dataTransfer.files.length) {
       input.files = e.dataTransfer.files;
-      label.textContent = e.dataTransfer.files[0].name;
+      const fn = e.dataTransfer.files[0].name;
+      label.textContent = fn;
       label.classList.add("selected");
+      autoDetectFormat(fn);
     }
   });
   input.addEventListener("change", () => {
     if (input.files.length) {
-      label.textContent = input.files[0].name;
+      const fn = input.files[0].name;
+      label.textContent = fn;
       label.classList.add("selected");
+      autoDetectFormat(fn);
     }
   });
 }
 
-setupDropZone("scDropZone", "scFile", "scFileName");
-setupDropZone("ecDropZone", "ecFile", "ecFileName");
+setupDropZone("scDropZone", "scFile", "scFileName", "scFormat");
+setupDropZone("ecDropZone", "ecFile", "ecFileName", "ecFormat");
 
 // ============================================================
 // STEP 1: UPLOAD
@@ -139,9 +153,10 @@ document.getElementById("ecUploadBtn").onclick = async () => {
   const data = await doUpload("ecFile", "ecFormat", "ecResult", "upload/exam-centre");
   if (data) {
     const warns = data.warnings?.length ? `\n⚠ ${data.warnings.join("; ")}` : "";
+    const colMsg = data.num_colleges_to_appear ? `, ${data.num_colleges_to_appear} colleges to appear` : "";
     document.getElementById("ecResult").className = "result-box visible ok";
     document.getElementById("ecResult").textContent =
-      `✓ Parsed ${data.num_centres} exam centres.${warns}`;
+      `✓ Parsed ${data.num_centres} exam centres${colMsg}.${warns}`;
     setBadge(1, "done");
     toast("Exam centre file parsed successfully.", "ok");
   }
@@ -156,70 +171,75 @@ document.getElementById("loadMatchesBtn").onclick = loadMatches;
 
 async function loadMatches() {
   setStatus("Loading matches…", "loading");
-  const res = await fetch(`${API}/match/preview`);
-  const data = await res.json();
-  setStatus("Ready", "idle");
+  try {
+    const res = await fetch(`${API}/match/preview`);
+    const data = await res.json();
+    setStatus("Ready", "idle");
 
-  if (!res.ok) { toast(data.error, "error"); return; }
+    if (!res.ok) { toast(data.error, "error"); return; }
 
-  // Summary chips
-  const sumDiv = document.getElementById("matchSummary");
-  sumDiv.innerHTML = `
-    <span class="summary-chip chip-ok">✓ ${Object.keys(data.matched).length} matched</span>
-    ${data.unmatched.length ? `<span class="summary-chip chip-warn">⚠ ${data.unmatched.length} need manual link</span>` : ""}
-  `;
-
-  // Unmatched list
-  const unmDiv = document.getElementById("unmatchedList");
-  document.getElementById("unmatchedSection").style.display = data.unmatched.length ? "" : "none";
-  unmDiv.innerHTML = "";
-  data.unmatched.forEach(name => {
-    const row = document.createElement("div");
-    row.className = "unmatch-row";
-    const options = data.all_colleges
-      .map(c => `<option value="${c.code}">${c.name} (${c.code})</option>`)
-      .join("");
-    row.innerHTML = `
-      <strong style="min-width:200px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</strong>
-      <select data-name="${name}">
-        <option value="">— choose the correct college —</option>
-        ${options}
-      </select>
-      <button class="btn btn-primary resolve-btn" data-name="${name}">Link</button>
+    // Summary chips
+    const sumDiv = document.getElementById("matchSummary");
+    sumDiv.innerHTML = `
+      <span class="summary-chip chip-ok">✓ ${Object.keys(data.matched).length} matched</span>
+      ${data.unmatched.length ? `<span class="summary-chip chip-warn">⚠ ${data.unmatched.length} need manual link</span>` : ""}
     `;
-    unmDiv.appendChild(row);
-  });
-  unmDiv.querySelectorAll(".resolve-btn").forEach(btn => {
-    btn.onclick = async () => {
-      const name = btn.dataset.name;
-      const sel = unmDiv.querySelector(`select[data-name="${CSS.escape(name)}"]`);
-      if (!sel.value) { toast("Choose a college first.", "error"); return; }
-      await fetch(`${API}/match/resolve`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, college_code: parseInt(sel.value) })
-      });
-      toast(`Linked: ${name}`, "ok");
-      loadMatches();
-    };
-  });
 
-  // Matched list
-  const matchDiv = document.getElementById("matchedList");
-  matchDiv.innerHTML = "";
-  for (const [name, m] of Object.entries(data.matched)) {
-    const row = document.createElement("div");
-    row.className = "match-row";
-    row.innerHTML = `
-      <span class="match-code-tag">#${m.code}</span>
-      <span>${name}</span>
-      <span class="match-arrow">→</span>
-      <span style="color:var(--text-secondary)">${m.name}</span>
-      <span class="match-score">${Math.round(m.score * 100)}%</span>
-    `;
-    matchDiv.appendChild(row);
+    // Unmatched list
+    const unmDiv = document.getElementById("unmatchedList");
+    document.getElementById("unmatchedSection").style.display = data.unmatched.length ? "" : "none";
+    unmDiv.innerHTML = "";
+    data.unmatched.forEach(name => {
+      const row = document.createElement("div");
+      row.className = "unmatch-row";
+      const options = data.all_colleges
+        .map(c => `<option value="${c.code}">${c.name} (${c.code})</option>`)
+        .join("");
+      row.innerHTML = `
+        <strong style="min-width:200px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</strong>
+        <select data-name="${name}">
+          <option value="">— choose the correct college —</option>
+          ${options}
+        </select>
+        <button class="btn btn-primary resolve-btn" data-name="${name}">Link</button>
+      `;
+      unmDiv.appendChild(row);
+    });
+    unmDiv.querySelectorAll(".resolve-btn").forEach(btn => {
+      btn.onclick = async () => {
+        const name = btn.dataset.name;
+        const sel = unmDiv.querySelector(`select[data-name="${CSS.escape(name)}"]`);
+        if (!sel.value) { toast("Choose a college first.", "error"); return; }
+        await fetch(`${API}/match/resolve`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, college_code: parseInt(sel.value) })
+        });
+        toast(`Linked: ${name}`, "ok");
+        loadMatches();
+      };
+    });
+
+    // Matched list
+    const matchDiv = document.getElementById("matchedList");
+    matchDiv.innerHTML = "";
+    for (const [name, m] of Object.entries(data.matched)) {
+      const row = document.createElement("div");
+      row.className = "match-row";
+      row.innerHTML = `
+        <span class="match-code-tag">#${m.code}</span>
+        <span>${name}</span>
+        <span class="match-arrow">→</span>
+        <span style="color:var(--text-secondary)">${m.name}</span>
+        <span class="match-score">${Math.round(m.score * 100)}%</span>
+      `;
+      matchDiv.appendChild(row);
+    }
+
+    setBadge(2, data.unmatched.length ? "warn" : "done");
+  } catch (e) {
+    setStatus("Error", "error");
+    toast(`Failed to load matches: ${e.message}`, "error");
   }
-
-  setBadge(2, data.unmatched.length ? "warn" : "done");
 }
 
 document.getElementById("backTo1").onclick = () => showStep(1);
@@ -318,6 +338,222 @@ document.getElementById("saveRulesBtn").onclick = async () => {
   setBadge(3, "done");
 };
 
+// Navigate to step 4 (Selection)
+document.getElementById("toStep4").onclick = () => { showStep(4); loadSelection(); };
+
+// ============================================================
+// STEP 4: SELECTION
+// ============================================================
+document.getElementById("backTo3").onclick = () => showStep(3);
+document.getElementById("loadSelectionBtn").onclick = loadSelection;
+
+let SELECTION_DATA = null;
+
+async function loadSelection() {
+  setStatus("Loading selection data…", "loading");
+  try {
+    const res = await fetch(`${API}/selection/preview`);
+    const data = await res.json();
+    if (!res.ok) { toast(data.error, "error"); setStatus("Error", "error"); return; }
+    SELECTION_DATA = data;
+    setStatus("Ready", "idle");
+    renderSelection(data);
+    setBadge(4, "done");
+  } catch (e) {
+    toast(`Failed to load selection: ${e.message}`, "error");
+    setStatus("Error", "error");
+  }
+}
+
+function renderSelection(data) {
+  const container = document.getElementById("selectionContainer");
+  container.innerHTML = "";
+
+  if (!data.centres || !data.centres.length) {
+    container.innerHTML = '<div class="sel-empty">No exam centre data available. Upload both files and match colleges first.</div>';
+    return;
+  }
+
+  // Stats
+  const statsDiv = document.getElementById("selectionStats");
+  const totalCentres = data.centres.length;
+  const totalColleges = new Set();
+  data.centres.forEach(c => c.colleges.forEach(col => totalColleges.add(col.name)));
+  statsDiv.innerHTML = `
+    <span class="summary-chip chip-ok">${totalCentres} exam centres</span>
+    <span class="summary-chip chip-ok">${totalColleges.size} unique colleges</span>
+  `;
+
+  data.centres.forEach((centre, ci) => {
+    const card = document.createElement("div");
+    card.className = "sel-centre-card";
+    card.dataset.ci = ci;
+
+    // Build college checkboxes HTML
+    let collegesHtml = "";
+    centre.colleges.forEach((col, colIdx) => {
+      const resolvedClass = col.resolved ? "" : " unresolved";
+      collegesHtml += `
+        <label class="sel-college-check checked${resolvedClass}">
+          <input type="checkbox" checked data-ci="${ci}" data-col="${colIdx}">
+          ${col.name}
+        </label>
+      `;
+    });
+
+    card.innerHTML = `
+      <div class="sel-centre-header" data-ci="${ci}">
+        <div class="sel-centre-title">
+          <span class="sl-badge">${centre.sl_no}</span>
+          <h4>${centre.centre_name}</h4>
+        </div>
+        <div class="sel-centre-meta">
+          <span class="total-badge" id="selTotal-${ci}">0 students</span>
+          <svg class="sel-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+      </div>
+      <div class="sel-centre-body">
+        <div class="sel-colleges">${collegesHtml}</div>
+        <div class="sel-subjects" id="selSubjects-${ci}"></div>
+      </div>
+    `;
+
+    container.appendChild(card);
+
+    // Toggle expand/collapse
+    card.querySelector(".sel-centre-header").addEventListener("click", () => {
+      card.classList.toggle("expanded");
+      if (card.classList.contains("expanded")) {
+        updateSelectionBreakdown(ci);
+      }
+    });
+
+    // Checkbox change events
+    card.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.addEventListener("change", () => {
+        const label = cb.closest(".sel-college-check");
+        label.classList.toggle("checked", cb.checked);
+        updateSelectionBreakdown(ci);
+      });
+    });
+
+    // Initial calculation (without expanding)
+    updateSelectionTotal(ci);
+  });
+}
+
+function updateSelectionTotal(ci) {
+  if (!SELECTION_DATA) return;
+  const centre = SELECTION_DATA.centres[ci];
+  const card = document.querySelector(`.sel-centre-card[data-ci="${ci}"]`);
+  if (!card) return;
+
+  const checkboxes = card.querySelectorAll('input[type="checkbox"]');
+  let totalStudents = 0;
+
+  checkboxes.forEach((cb, colIdx) => {
+    if (cb.checked && centre.colleges[colIdx]?.resolved) {
+      centre.colleges[colIdx].subjects.forEach(s => {
+        totalStudents += s.students;
+      });
+    }
+  });
+
+  const totalBadge = document.getElementById(`selTotal-${ci}`);
+  if (totalBadge) totalBadge.textContent = `${totalStudents} students`;
+}
+
+function updateSelectionBreakdown(ci) {
+  if (!SELECTION_DATA) return;
+  const centre = SELECTION_DATA.centres[ci];
+  const card = document.querySelector(`.sel-centre-card[data-ci="${ci}"]`);
+  if (!card) return;
+
+  const subjectsDiv = document.getElementById(`selSubjects-${ci}`);
+  const checkboxes = card.querySelectorAll('input[type="checkbox"]');
+
+  // Collect selected colleges
+  const selectedColleges = [];
+  checkboxes.forEach((cb, colIdx) => {
+    if (cb.checked) {
+      selectedColleges.push(centre.colleges[colIdx]);
+    }
+  });
+
+  if (selectedColleges.length === 0) {
+    subjectsDiv.innerHTML = '<div class="sel-empty">No colleges selected.</div>';
+    const totalBadge = document.getElementById(`selTotal-${ci}`);
+    if (totalBadge) totalBadge.textContent = "0 students";
+    return;
+  }
+
+  // Aggregate subjects: group by subject_name, then by subject_code
+  // subjectCode -> { name, colleges: [{collegeName, students}], totalStudents }
+  const subjectMap = new Map();
+  // Group by subject name for display
+  const subjectNameGroups = new Map(); // subjectName -> [subjectCodes...]
+
+  selectedColleges.forEach(col => {
+    if (!col.resolved) return;
+    col.subjects.forEach(subj => {
+      if (!subjectMap.has(subj.subject_code)) {
+        subjectMap.set(subj.subject_code, {
+          code: subj.subject_code,
+          name: subj.subject_name,
+          colleges: [],
+          totalStudents: 0
+        });
+      }
+      const entry = subjectMap.get(subj.subject_code);
+      entry.colleges.push({ name: col.name, students: subj.students });
+      entry.totalStudents += subj.students;
+
+      if (!subjectNameGroups.has(subj.subject_name)) {
+        subjectNameGroups.set(subj.subject_name, new Set());
+      }
+      subjectNameGroups.get(subj.subject_name).add(subj.subject_code);
+    });
+  });
+
+  // Render
+  let html = "";
+  let grandTotal = 0;
+
+  for (const [subjectName, codes] of subjectNameGroups) {
+    html += `<div class="sel-subject-group">`;
+    html += `<div class="sel-subject-name">${subjectName}</div>`;
+
+    for (const code of codes) {
+      const entry = subjectMap.get(code);
+      const collegeNames = entry.colleges.map(c => c.name).join(", ");
+      grandTotal += entry.totalStudents;
+
+      html += `
+        <div class="sel-subject-row">
+          <div class="sel-subject-left">
+            <span class="sel-code-tag">${entry.code}</span>
+            <span class="sel-college-names">— ${collegeNames}</span>
+          </div>
+          <span class="sel-student-count">${entry.totalStudents} students</span>
+        </div>
+      `;
+    }
+    html += `</div>`;
+  }
+
+  if (!html) {
+    html = '<div class="sel-empty">No subject data available for selected colleges.</div>';
+  }
+
+  subjectsDiv.innerHTML = html;
+
+  const totalBadge = document.getElementById(`selTotal-${ci}`);
+  if (totalBadge) totalBadge.textContent = `${grandTotal} students`;
+}
+
+// ============================================================
+// BUILD — now navigates to step 5 (Review)
+// ============================================================
 document.getElementById("buildBtn").onclick = async () => {
   setStatus("Building table…", "loading");
   document.getElementById("buildBtn").innerHTML = `<span class="spinner"></span> Building…`;
@@ -327,20 +563,20 @@ document.getElementById("buildBtn").onclick = async () => {
     if (!res.ok) { toast(`Error: ${data.error}`, "error"); setStatus("Error", "error"); return; }
     window.CURRENT_TABLE = data;
     setStatus("Table ready", "success");
-    setBadge(3, "done");
+    setBadge(4, "done");
     toast("Distribution table built successfully!", "ok");
     renderTable(data);
-    showStep(4);
+    showStep(5);
   } finally {
     document.getElementById("buildBtn").innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg> Build Distribution Table <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>`;
   }
 };
 
 // ============================================================
-// STEP 4: REVIEW/EDIT
+// STEP 5: REVIEW/EDIT
 // ============================================================
-document.getElementById("backTo3").onclick = () => showStep(3);
-document.getElementById("toStep5").onclick = () => showStep(5);
+document.getElementById("backTo4").onclick = () => showStep(4);
+document.getElementById("toStep6").onclick = () => showStep(6);
 
 function renderTable(table) {
   // Unresolved warning
@@ -370,6 +606,9 @@ function renderTable(table) {
 
   const container = document.getElementById("tableContainer");
   container.innerHTML = "";
+
+  // Use document fragment for batch DOM insertion (performance)
+  const fragment = document.createDocumentFragment();
 
   table.centres.forEach((centre, ci) => {
     // One wrapper per center
@@ -407,7 +646,6 @@ function renderTable(table) {
 
     const tbody = document.createElement("tbody");
 
-    let prevSubjectCode = null;
     centre.rows.forEach((r, ri) => {
       const tr = document.createElement("tr");
       tr.dataset.ci = ci;
@@ -435,7 +673,6 @@ function renderTable(table) {
         ${feederTds}
       `;
       tbody.appendChild(tr);
-      prevSubjectCode = r.subject_code;
     });
 
     // Grand total row
@@ -455,10 +692,52 @@ function renderTable(table) {
 
     tbl.appendChild(tbody);
     block.appendChild(tbl);
-    container.appendChild(block);
+    fragment.appendChild(block);
   });
 
-  setBadge(4, "done");
+  container.appendChild(fragment);
+
+  // Sync horizontal scroll bar
+  setupScrollSync();
+
+  setBadge(5, "done");
+}
+
+// Synchronized scroll bar at top
+function setupScrollSync() {
+  const container = document.getElementById("tableContainer");
+  const syncBar = document.getElementById("tableScrollSync");
+  const syncInner = document.getElementById("tableScrollSyncInner");
+
+  if (!container || !syncBar || !syncInner) return;
+
+  // Match inner width to table scroll width
+  const updateSyncWidth = () => {
+    syncInner.style.width = container.scrollWidth + "px";
+  };
+  updateSyncWidth();
+
+  // Observe for resize
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(updateSyncWidth);
+    ro.observe(container);
+  }
+
+  let syncing = false;
+
+  syncBar.addEventListener("scroll", () => {
+    if (syncing) return;
+    syncing = true;
+    container.scrollLeft = syncBar.scrollLeft;
+    requestAnimationFrame(() => { syncing = false; });
+  });
+
+  container.addEventListener("scroll", () => {
+    if (syncing) return;
+    syncing = true;
+    syncBar.scrollLeft = container.scrollLeft;
+    requestAnimationFrame(() => { syncing = false; });
+  });
 }
 
 function calculatePacketsJS(total) {
@@ -500,11 +779,18 @@ function calculatePacketsJS(total) {
   }
 }
 
-// Live recalculate on edit
+// Live recalculate on edit — using event delegation with debounce for performance
+let editDebounceTimer = null;
 document.getElementById("tableContainer").addEventListener("input", e => {
   const td = e.target;
   if (!td.dataset.field) return;
 
+  // Debounce for performance
+  clearTimeout(editDebounceTimer);
+  editDebounceTimer = setTimeout(() => handleCellEdit(td), 100);
+});
+
+function handleCellEdit(td) {
   const tr = td.closest("tr[data-ci][data-ri]");
   if (!tr) return;
 
@@ -552,7 +838,7 @@ document.getElementById("tableContainer").addEventListener("input", e => {
         const nextRi = parseInt(nextTr.dataset.ri);
         if (isNaN(nextCi) || nextCi !== ci) break;
         const nextRow = centre.rows[nextRi];
-        if (nextRow.subject_code !== row.subject_code) break;
+        if (!nextRow || nextRow.subject_code !== row.subject_code) break;
         
         nextRow.copies = row.copies;
         nextRow.packets = row.packets;
@@ -612,7 +898,7 @@ document.getElementById("tableContainer").addEventListener("input", e => {
       }
     });
   }
-});
+}
 
 document.getElementById("saveEditsBtn").onclick = async () => {
   collectEdits();
@@ -656,9 +942,9 @@ function collectEdits() {
 }
 
 // ============================================================
-// STEP 5: EXPORT
+// STEP 6: EXPORT
 // ============================================================
-document.getElementById("backTo4").onclick = () => showStep(4);
+document.getElementById("backTo5").onclick = () => showStep(5);
 
 document.getElementById("exportBtn").onclick = async () => {
   const meta = {
@@ -671,11 +957,15 @@ document.getElementById("exportBtn").onclick = async () => {
   setStatus("Exporting…", "loading");
 
   try {
+    // Collect latest edits before exporting
+    if (window.CURRENT_TABLE) {
+      collectEdits();
+    }
+
     const res = await fetch(`${API}/export`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ meta, table: window.CURRENT_TABLE })
-
     });
     if (!res.ok) {
       let errMsg = "Export failed";
@@ -698,11 +988,14 @@ document.getElementById("exportBtn").onclick = async () => {
     a.download = "Distribution_Statement.xlsx";
     document.body.appendChild(a);
     a.click();
-    a.remove();
+    setTimeout(() => {
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, 100);
     statusEl.className = "export-status visible ok";
     statusEl.textContent = "✓ Downloaded Distribution_Statement.xlsx";
     setStatus("Done", "success");
-    setBadge(5, "done");
+    setBadge(6, "done");
     toast("Export successful!", "ok");
   } catch (e) {
     statusEl.className = "export-status visible error";
@@ -718,11 +1011,12 @@ document.getElementById("resetBtn").onclick = async () => {
   if (!confirm("Reset all data? This clears uploads, matches, and the table.")) return;
   await fetch(`${API}/reset`, { method: "POST" });
   window.CURRENT_TABLE = null;
+  SELECTION_DATA = null;
   document.getElementById("scResult").className = "result-box";
   document.getElementById("ecResult").className = "result-box";
   document.getElementById("scFileName").textContent = "No file selected";
   document.getElementById("ecFileName").textContent = "No file selected";
-  [1,2,3,4,5].forEach(i => setBadge(i, ""));
+  [1,2,3,4,5,6].forEach(i => setBadge(i, ""));
   toast("Session reset.", "info");
   showStep(1);
 };

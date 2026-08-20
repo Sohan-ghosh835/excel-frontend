@@ -695,6 +695,222 @@ body {
 .run-row input:focus { outline: none; border-color: var(--accent); }
 
 /* ==============================
+   SELECTION SECTION (STEP 4)
+   ============================== */
+.selection-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.selection-stats {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.selection-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sel-centre-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  transition: var(--transition);
+}
+.sel-centre-card:hover {
+  border-color: rgba(59, 130, 246, 0.4);
+}
+
+.sel-centre-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.12) 0%, rgba(99, 102, 241, 0.08) 100%);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+}
+.sel-centre-header:hover {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.18) 0%, rgba(99, 102, 241, 0.12) 100%);
+}
+
+.sel-centre-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sel-centre-title .sl-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--accent);
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 10px;
+  min-width: 26px;
+  text-align: center;
+}
+.sel-centre-title h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sel-centre-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sel-centre-meta .total-badge {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-glow);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+}
+.sel-chevron {
+  color: var(--text-muted);
+  transition: transform 0.2s ease;
+}
+.sel-centre-card.expanded .sel-chevron {
+  transform: rotate(180deg);
+}
+
+.sel-centre-body {
+  display: none;
+  padding: 0;
+}
+.sel-centre-card.expanded .sel-centre-body {
+  display: block;
+}
+
+/* College checkboxes */
+.sel-colleges {
+  padding: 12px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+.sel-college-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  cursor: pointer;
+  transition: var(--transition);
+  user-select: none;
+}
+.sel-college-check:hover {
+  border-color: var(--accent);
+}
+.sel-college-check input[type="checkbox"] {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.sel-college-check.checked {
+  background: var(--accent-glow);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sel-college-check.unresolved {
+  opacity: 0.5;
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+/* Subject breakdown */
+.sel-subjects {
+  padding: 14px 18px;
+  max-height: 500px;
+  overflow-y: auto;
+}
+
+.sel-subject-group {
+  margin-bottom: 12px;
+}
+.sel-subject-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 6px 0 4px;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 6px;
+}
+.sel-subject-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  transition: background 0.1s;
+}
+.sel-subject-row:hover {
+  background: var(--bg-hover);
+}
+.sel-subject-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.sel-code-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-glow);
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.sel-college-names {
+  color: var(--text-secondary);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sel-student-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  padding-left: 12px;
+  flex-shrink: 0;
+}
+
+.sel-empty {
+  text-align: center;
+  padding: 24px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-style: italic;
+}
+
+/* ==============================
    TABLE CONTROLS
    ============================== */
 .table-controls {
@@ -723,19 +939,45 @@ body {
 .controls-right { display: flex; gap: 8px; }
 
 /* ==============================
+   SYNCHRONIZED SCROLL BAR (TOP)
+   ============================== */
+.table-scroll-sync {
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: 14px;
+  margin-bottom: 0;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--bg-elevated);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.table-scroll-sync-inner {
+  height: 1px;
+}
+
+/* ==============================
    DISTRIBUTION TABLE
    ============================== */
 .table-container {
   overflow-x: auto;
-  border-radius: var(--radius-lg);
+  overflow-y: auto;
+  max-height: 70vh;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   border: 1px solid var(--border);
+  border-top: none;
   background: var(--bg-surface);
+  will-change: scroll-position;
+  -webkit-overflow-scrolling: touch;
 }
 
 table.dist-table {
   border-collapse: collapse;
   width: 100%;
   font-size: 12.5px;
+  table-layout: auto;
 }
 table.dist-table th {
   background: var(--bg-elevated);
