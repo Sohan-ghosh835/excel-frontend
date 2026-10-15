@@ -256,24 +256,50 @@ async function loadRules() {
   const editor = document.getElementById("rulesEditor");
   editor.innerHTML = "";
   const categories = rules.suffix_category || {};
+  const subjectsBySuffix = rules.subjects_by_suffix || {};
 
-  for (const [suffix, byLen] of Object.entries(rules.paper_labels)) {
+  // Build suffix blocks — show subject codes under each suffix as primary content
+  const allSuffixes = new Set([
+    ...Object.keys(rules.paper_labels),
+    ...Object.keys(subjectsBySuffix)
+  ]);
+
+  for (const suffix of allSuffixes) {
     const block = document.createElement("div");
     block.className = "suffix-block";
-    let runsHtml = "";
-    for (const [len, labels] of Object.entries(byLen)) {
-      runsHtml += `
-        <div class="run-row">
-          <span>${len} paper(s):</span>
-          <input type="text" data-suffix="${suffix}" data-len="${len}" value="${labels.join(", ")}">
+
+    // Subject codes under this suffix — this is the MAIN content
+    const subjects = subjectsBySuffix[suffix] || [];
+    let subjectsHtml = "";
+    if (subjects.length) {
+      const items = subjects.map(s => {
+        const displayName = s.name ? `${s.code} — ${s.name}` : s.code;
+        return `<div class="subject-item" title="${s.name || s.code}">${displayName}</div>`;
+      }).join("");
+      subjectsHtml = `
+        <div class="suffix-subjects-list">
+          <div class="suffix-subjects-label">${subjects.length} subject(s) under ${suffix}:</div>
+          <div class="suffix-subjects-grid">${items}</div>
         </div>`;
     }
+
+    // Paper code info — secondary/informational
+    const byLen = rules.paper_labels[suffix] || {};
+    let paperInfoHtml = "";
+    const maxRun = Object.keys(byLen).length ? Math.max(...Object.keys(byLen).map(Number)) : 0;
+    if (maxRun > 0) {
+      const codes = byLen[String(maxRun)] || [];
+      paperInfoHtml = `<div class="suffix-paper-info">Paper codes: <strong>${codes.join(", ")}</strong> (${maxRun} per subject)</div>`;
+    }
+
     block.innerHTML = `
       <div class="suffix-header">
         <span class="suffix-label">${suffix}</span>
         <span class="suffix-category">${categories[suffix] || ""}</span>
+        <span class="suffix-count">${subjects.length} subjects</span>
       </div>
-      ${runsHtml}
+      ${paperInfoHtml}
+      ${subjectsHtml}
     `;
     editor.appendChild(block);
   }
@@ -321,12 +347,7 @@ document.getElementById("saveRulesBtn").onclick = async () => {
   const res = await fetch(`${API}/rules`);
   const rules = await res.json();
 
-  document.querySelectorAll("#rulesEditor input").forEach(inp => {
-    const suffix = inp.dataset.suffix, len = inp.dataset.len;
-    const labels = inp.value.split(",").map(s => s.trim()).filter(Boolean);
-    if (rules.paper_labels[suffix]) rules.paper_labels[suffix][len] = labels;
-  });
-
+  // Paper labels are auto-detected from uploaded data — only save packet calc settings
   rules.packet_calc.mode = document.getElementById("packetMode").value;
   rules.packet_calc.denominations = document.getElementById("packetDenoms").value
     .split(",").map(s => parseInt(s.trim())).filter(n => !isNaN(n));
@@ -631,8 +652,8 @@ function renderTable(table) {
         </tr>
         <tr>
           <th>Sl.</th>
-          <th style="min-width:180px">Subject</th>
-          <th>Paper</th>
+          <th style="min-width:220px">Subject</th>
+          <th>Paper Code</th>
           <th title="Quantity 100">100</th>
           <th title="Quantity 50">50</th>
           <th title="Quantity 25" style="color:var(--accent)">25</th>
@@ -651,6 +672,10 @@ function renderTable(table) {
       tr.dataset.ci = ci;
       tr.dataset.ri = ri;
 
+      // Mark zero rows (no students, no copies) for the hide toggle
+      const isZeroRow = (r.total_students === 0 && r.copies === 0);
+      if (isZeroRow) tr.classList.add("zero-row");
+
       const denoms = [100, 50, 25, 10];
       const breakdownHtml = denoms.map((d, di) => {
         const val = (r.paper_idx === 0) ? (r.breakdown?.[String(d)] || 0) : "-";
@@ -663,10 +688,18 @@ function renderTable(table) {
         return `<td contenteditable="true" class="num-edit" data-field="cc_${fc.code}">${count}</td>`;
       }).join("");
 
+      // Use paper_number from original document if available, fallback to paper_label
+      const paperCode = r.paper_number || r.paper_label;
+
+      // Subject display: "SUBJECT NAME (SUBJECT_CODE)" format
+      const subjectDisplay = r.subject_name
+        ? `${r.subject_name} (${r.subject_code})`
+        : r.subject_code || "";
+
       tr.innerHTML = `
         <td class="num">${r.sl_no}</td>
-        <td>${r.subject_name || ""}</td>
-        <td style="font-family:var(--font-mono);font-size:12px;">${r.paper_label}</td>
+        <td>${subjectDisplay}</td>
+        <td style="font-family:var(--font-mono);font-size:12px;">${paperCode}</td>
         ${breakdownHtml}
         <td class="num total-copies">${r.copies}</td>
         <td class="num total-pkts">${r.packets}</td>
@@ -700,8 +733,29 @@ function renderTable(table) {
   // Sync horizontal scroll bar
   setupScrollSync();
 
+  // Restore hide-zero-rows button state
+  const container2 = document.getElementById("tableContainer");
+  const hideBtn = document.getElementById("hideZeroRowsBtn");
+  if (hideBtn && container2.classList.contains("hide-zeros")) {
+    hideBtn.classList.add("active");
+    hideBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/></svg> Show Empty Rows';
+  }
+
   setBadge(5, "done");
 }
+
+// Hide empty rows button
+document.getElementById("hideZeroRowsBtn").addEventListener("click", function() {
+  const container = document.getElementById("tableContainer");
+  const isHidden = container.classList.toggle("hide-zeros");
+  if (isHidden) {
+    this.classList.add("active");
+    this.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/></svg> Show Empty Rows';
+  } else {
+    this.classList.remove("active");
+    this.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> Hide Empty Rows';
+  }
+});
 
 // Synchronized scroll bar at top
 function setupScrollSync() {
@@ -962,18 +1016,78 @@ document.getElementById("exportBtn").onclick = async () => {
       collectEdits();
     }
 
-    const res = await fetch(`${API}/export`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ meta, table: window.CURRENT_TABLE })
-    });
-    if (!res.ok) {
-      let errMsg = "Export failed";
+    // Step 1: Save edits to the backend first so it has the latest table
+    if (window.CURRENT_TABLE) {
       try {
-        const data = await res.json();
-        errMsg = data.error || errMsg;
-      } catch (_) {
-        errMsg = `Server error ${res.status} (${res.statusText || "Bad Request"})`;
+        statusEl.textContent = "Saving latest edits to server…";
+        const saveRes = await fetch(`${API}/table`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(window.CURRENT_TABLE)
+        });
+        if (saveRes.ok) {
+          const savedData = await saveRes.json();
+          window.CURRENT_TABLE = savedData;
+        }
+      } catch (saveErr) {
+        // Non-fatal — we'll still try to export with the table in the body
+        console.warn("Could not save edits before export:", saveErr);
+      }
+    }
+
+    // Step 2: Try exporting with ONLY meta (let backend use its stored table).
+    // This avoids sending a massive JSON payload that can time out.
+    statusEl.textContent = "Generating Excel file…";
+    let res = null;
+    let exportWorked = false;
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 120000); // 2 minute timeout
+
+      res = await fetch(`${API}/export`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ meta }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      exportWorked = res.ok;
+    } catch (e1) {
+      console.warn("Export without table body failed, will retry with full table:", e1.message);
+    }
+
+    // Step 3: If the lightweight request failed, retry sending the full table
+    if (!exportWorked && window.CURRENT_TABLE) {
+      try {
+        statusEl.textContent = "Retrying export with full data…";
+        const controller2 = new AbortController();
+        const timeoutId2 = setTimeout(() => controller2.abort(), 120000);
+
+        res = await fetch(`${API}/export`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ meta, table: window.CURRENT_TABLE }),
+          signal: controller2.signal,
+        });
+        clearTimeout(timeoutId2);
+        exportWorked = res.ok;
+      } catch (e2) {
+        console.error("Export with full table also failed:", e2.message);
+      }
+    }
+
+    if (!res || !exportWorked) {
+      let errMsg = "Export failed";
+      if (res) {
+        try {
+          const data = await res.json();
+          errMsg = data.error || errMsg;
+        } catch (_) {
+          errMsg = `Server error ${res.status} (${res.statusText || "Unknown error"})`;
+        }
+      } else {
+        errMsg = "Could not connect to the server. Please check your internet connection and try again.";
       }
       statusEl.className = "export-status visible error";
       statusEl.textContent = `Error: ${errMsg}`;
@@ -999,7 +1113,7 @@ document.getElementById("exportBtn").onclick = async () => {
     toast("Export successful!", "ok");
   } catch (e) {
     statusEl.className = "export-status visible error";
-    statusEl.textContent = `Network error: ${e.message}`;
+    statusEl.textContent = `Network error: ${e.message}. Please check your connection and try again.`;
     setStatus("Error", "error");
   }
 };
